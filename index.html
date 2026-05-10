@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkyCast Pro — Weather Forecast</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- ══ ANIMATED BACKGROUND ══════════════════════════════════════════════ -->
+  <div class="bg-scene" id="bgScene">
+    <div class="bg-gradient-orb orb-1"></div>
+    <div class="bg-gradient-orb orb-2"></div>
+    <div class="bg-gradient-orb orb-3"></div>
+    <canvas class="bg-stars" id="starsCanvas"></canvas>
+    <div class="bg-grid"></div>
+  </div>
+
+  <!-- ══ APP WRAPPER ════════════════════════════════════════════════════════ -->
+  <div class="app-wrapper">
+
+    <!-- ── TOP NAV ──────────────────────────────────────────────────────── -->
+    <header class="topnav glass-panel">
+      <div class="topnav-logo">
+        <span class="logo-icon">⛅</span>
+        <span class="logo-text">SkyCast <em>Pro</em></span>
+      </div>
+
+      <div class="topnav-clock" id="liveClock">
+        <span class="clock-time" id="clockTime">--:--:--</span>
+        <span class="clock-date" id="clockDate">--- -- ----</span>
+      </div>
+
+      <div class="topnav-actions">
+        <!-- Unit toggle -->
+        <div class="unit-toggle" id="unitToggle">
+          <button class="unit-btn active" data-unit="C">°C</button>
+          <button class="unit-btn" data-unit="F">°F</button>
+        </div>
+
+        <!-- Theme toggle -->
+        <button class="icon-btn" id="themeToggle" title="Toggle theme">
+          <span class="icon-btn-inner">
+            <svg class="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M2 12h2M20 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </span>
+        </button>
+
+        <!-- Voice search -->
+        <button class="icon-btn pulse-ring" id="voiceBtn" title="Voice search">
+          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ── MAIN CONTENT ──────────────────────────────────────────────────── -->
+    <main class="main-content">
+
+      <!-- ── SEARCH SECTION ────────────────────────────────────────────── -->
+      <section class="search-section">
+        <div class="search-container">
+          <div class="search-bar glass-panel" id="searchBar">
+            <svg class="search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input
+              type="text"
+              id="cityInput"
+              class="search-input"
+              placeholder="Search city, region or country…"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button class="search-clear" id="searchClear" title="Clear">✕</button>
+            <button class="search-btn neon-btn" id="searchBtn">
+              <span>Search</span>
+              <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+
+          <!-- History dropdown -->
+          <div class="search-history glass-panel" id="searchHistory">
+            <div class="history-header">
+              <span>Recent Searches</span>
+              <button id="clearHistory" class="clear-hist-btn">Clear all</button>
+            </div>
+            <ul class="history-list" id="historyList"></ul>
+          </div>
+        </div>
+
+        <!-- Location button -->
+        <button class="location-btn glass-panel" id="locationBtn">
+          <svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <span>Use My Location</span>
+        </button>
+
+        <!-- Favorites -->
+        <div class="favorites-row" id="favoritesRow">
+          <span class="fav-label">⭐ Favorites:</span>
+          <div class="fav-chips" id="favChips"></div>
+        </div>
+      </section>
+
+      <!-- ── LOADING OVERLAY ───────────────────────────────────────────── -->
+      <div class="loading-overlay" id="loadingOverlay">
+        <div class="loader-ring">
+          <div></div><div></div><div></div><div></div>
+        </div>
+        <p class="loading-text" id="loadingText">Fetching weather data…</p>
+      </div>
+
+      <!-- ── ERROR CARD ────────────────────────────────────────────────── -->
+      <div class="error-card glass-panel" id="errorCard">
+        <span class="error-icon">⚠️</span>
+        <p id="errorMsg">City not found. Please check the name and try again.</p>
+        <button class="neon-btn sm" onclick="hideError()">Dismiss</button>
+      </div>
+
+      <!-- ══ WEATHER DASHBOARD ════════════════════════════════════════════ -->
+      <div class="weather-dashboard" id="weatherDashboard">
+
+        <!-- ── HERO CARD ─────────────────────────────────────────────── -->
+        <div class="hero-card glass-panel">
+          <div class="hero-left">
+            <div class="hero-location">
+              <svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span id="heroCity">--</span>
+              <span id="heroCountry" class="hero-country">--</span>
+            </div>
+            <div class="hero-temp-wrap">
+              <span class="hero-temp" id="heroTemp">--</span>
+              <span class="hero-unit" id="heroUnit">°C</span>
+            </div>
+            <div class="hero-range">
+              <span class="range-h">H: <b id="heroHigh">--</b></span>
+              <span class="range-sep">|</span>
+              <span class="range-l">L: <b id="heroLow">--</b></span>
+            </div>
+            <p class="hero-desc" id="heroDesc">--</p>
+            <div class="hero-feels">
+              Feels like <span id="heroFeels">--</span>
+            </div>
+
+            <!-- Add to favorites -->
+            <button class="fav-toggle-btn" id="favToggleBtn" title="Save to favorites">
+              <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+              <span id="favBtnText">Save City</span>
+            </button>
+          </div>
+
+          <div class="hero-right">
+            <div class="weather-icon-big" id="heroIconWrap">
+              <span class="weather-anim-icon" id="heroIcon">☀️</span>
+              <div class="icon-glow" id="iconGlow"></div>
+            </div>
+            <div class="sun-bar" id="sunBar">
+              <div class="sun-bar-row">
+                <div class="sun-event">
+                  <span class="sun-emoji">🌅</span>
+                  <span class="sun-label">Sunrise</span>
+                  <span class="sun-time" id="sunriseTime">--:--</span>
+                </div>
+                <div class="sun-arc-wrap">
+                  <svg class="sun-arc-svg" viewBox="0 0 120 60">
+                    <path d="M10 58 Q60 5 110 58" fill="none" stroke="rgba(255,200,80,.25)" stroke-width="2"/>
+                    <circle class="sun-dot" id="sunDot" cx="10" cy="58" r="5" fill="#fbbf24"/>
+                  </svg>
+                </div>
+                <div class="sun-event right">
+                  <span class="sun-emoji">🌇</span>
+                  <span class="sun-label">Sunset</span>
+                  <span class="sun-time" id="sunsetTime">--:--</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── STATS GRID ────────────────────────────────────────────── -->
+        <div class="stats-grid">
+          <div class="stat-card glass-panel" data-stat="humidity">
+            <div class="stat-icon">💧</div>
+            <div class="stat-body">
+              <span class="stat-label">Humidity</span>
+              <span class="stat-value" id="statHumidity">--%</span>
+            </div>
+            <div class="stat-bar-wrap">
+              <div class="stat-bar" id="barHumidity"></div>
+            </div>
+          </div>
+          <div class="stat-card glass-panel" data-stat="wind">
+            <div class="stat-icon">💨</div>
+            <div class="stat-body">
+              <span class="stat-label">Wind Speed</span>
+              <span class="stat-value" id="statWind">-- km/h</span>
+            </div>
+            <div class="wind-compass" id="windCompass">
+              <div class="compass-needle" id="compassNeedle"></div>
+            </div>
+          </div>
+          <div class="stat-card glass-panel" data-stat="pressure">
+            <div class="stat-icon">🌡️</div>
+            <div class="stat-body">
+              <span class="stat-label">Pressure</span>
+              <span class="stat-value" id="statPressure">-- hPa</span>
+            </div>
+            <div class="pressure-ring" id="pressureRing">
+              <svg viewBox="0 0 60 60">
+                <circle cx="30" cy="30" r="24" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/>
+                <circle cx="30" cy="30" r="24" fill="none" stroke="url(#pressGrad)" stroke-width="4"
+                  stroke-dasharray="150.8" stroke-dashoffset="150.8"
+                  stroke-linecap="round" transform="rotate(-90 30 30)"
+                  id="pressureArc" class="pressure-arc"/>
+                <defs>
+                  <linearGradient id="pressGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#a78bfa"/>
+                    <stop offset="100%" stop-color="#06b6d4"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+          </div>
+          <div class="stat-card glass-panel" data-stat="visibility">
+            <div class="stat-icon">👁️</div>
+            <div class="stat-body">
+              <span class="stat-label">Visibility</span>
+              <span class="stat-value" id="statVisibility">-- km</span>
+            </div>
+          </div>
+          <div class="stat-card glass-panel" data-stat="clouds">
+            <div class="stat-icon">☁️</div>
+            <div class="stat-body">
+              <span class="stat-label">Cloud Cover</span>
+              <span class="stat-value" id="statClouds">--%</span>
+            </div>
+            <div class="stat-bar-wrap">
+              <div class="stat-bar accent2" id="barClouds"></div>
+            </div>
+          </div>
+          <div class="stat-card glass-panel" data-stat="uv">
+            <div class="stat-icon">☀️</div>
+            <div class="stat-body">
+              <span class="stat-label">UV Index</span>
+              <span class="stat-value" id="statUV">--</span>
+            </div>
+            <div class="uv-scale" id="uvScale">
+              <div class="uv-fill" id="uvFill"></div>
+              <span class="uv-label" id="uvLabel">--</span>
+            </div>
+          </div>
+          <div class="stat-card glass-panel" data-stat="dewpoint">
+            <div class="stat-icon">💦</div>
+            <div class="stat-body">
+              <span class="stat-label">Dew Point</span>
+              <span class="stat-value" id="statDew">--°</span>
+            </div>
+          </div>
+          <div class="stat-card glass-panel aqi-card" data-stat="aqi">
+            <div class="stat-icon">🌿</div>
+            <div class="stat-body">
+              <span class="stat-label">Air Quality</span>
+              <span class="stat-value aqi-badge" id="statAQI">--</span>
+            </div>
+            <div class="aqi-bar-row" id="aqiBar">
+              <div class="aqi-seg" style="background:#10b981"></div>
+              <div class="aqi-seg" style="background:#84cc16"></div>
+              <div class="aqi-seg" style="background:#f59e0b"></div>
+              <div class="aqi-seg" style="background:#f97316"></div>
+              <div class="aqi-seg" style="background:#ef4444"></div>
+              <div class="aqi-pointer" id="aqiPointer"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── HOURLY FORECAST ───────────────────────────────────────── -->
+        <section class="section-block">
+          <div class="section-header">
+            <h2 class="section-title">Hourly Forecast</h2>
+            <span class="section-sub">Next 24 Hours</span>
+          </div>
+          <div class="hourly-scroll-wrap">
+            <div class="hourly-track" id="hourlyTrack">
+              <!-- injected by JS -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ── 7-DAY FORECAST ────────────────────────────────────────── -->
+        <section class="section-block">
+          <div class="section-header">
+            <h2 class="section-title">7-Day Forecast</h2>
+            <span class="section-sub">Daily Overview</span>
+          </div>
+          <div class="forecast-list" id="forecastList">
+            <!-- injected by JS -->
+          </div>
+        </section>
+
+        <!-- ── PREDICTION PANEL ──────────────────────────────────────── -->
+        <section class="section-block">
+          <div class="section-header">
+            <h2 class="section-title">Weather Intelligence</h2>
+            <span class="section-sub">Smart Predictions</span>
+          </div>
+          <div class="prediction-grid" id="predictionGrid">
+            <!-- injected by JS -->
+          </div>
+        </section>
+
+      </div><!-- end .weather-dashboard -->
+
+      <!-- ── WELCOME STATE ─────────────────────────────────────────────── -->
+      <div class="welcome-state" id="welcomeState">
+        <div class="welcome-icon">🌤️</div>
+        <h2>Welcome to SkyCast Pro</h2>
+        <p>Search any city or use your location to get real-time weather intelligence</p>
+        <div class="welcome-chips">
+          <button class="chip-btn" onclick="quickSearch('Tokyo')">🗼 Tokyo</button>
+          <button class="chip-btn" onclick="quickSearch('London')">🎡 London</button>
+          <button class="chip-btn" onclick="quickSearch('New York')">🗽 New York</button>
+          <button class="chip-btn" onclick="quickSearch('Dubai')">🌆 Dubai</button>
+          <button class="chip-btn" onclick="quickSearch('Paris')">🗼 Paris</button>
+          <button class="chip-btn" onclick="quickSearch('Sydney')">🦘 Sydney</button>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- ── FOOTER ────────────────────────────────────────────────────────── -->
+    <footer class="app-footer">
+      <span>SkyCast Pro · Powered by OpenWeatherMap</span>
+      <span class="footer-version">v2.0</span>
+    </footer>
+
+  </div><!-- end .app-wrapper -->
+
+  <script src="script.js"></script>
+</body>
+</html>
